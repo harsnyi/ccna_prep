@@ -502,13 +502,13 @@
       return `<a class="drill-card" href="#/drills/${k}"><b>${d.name}</b><span class="muted small">${d.blurb}</span>
         <span class="small">${s ? `${pct(s.correct, s.attempts)}% of ${s.attempts} · best streak ${s.bestStreak}${s.bestMs ? ` · fastest ${CCNA.fmtMs(s.bestMs)}` : ""}` : '<span class="muted">not attempted</span>'}</span></a>`;
     }).join("");
-    setView(`<section class="panel"><h2>Calculation drills</h2>
-      <p class="muted">Generated endlessly. Subnetting speed is the difference between finishing the exam and running out of time.</p>
-      <div class="drill-grid"><a class="drill-card mixed" href="#/drills/mixed"><b>Mixed</b><span class="muted small">Random drill each round — best for warm-ups.</span></a>${items}</div></section>`);
+    setView(`<section class="panel"><h2>Drills</h2>
+      <p class="muted">Generated endlessly. Subnetting speed is the difference between finishing the exam and running out of time. The <b>Config</b> drills give you a simulated Cisco CLI to type real commands into.</p>
+      <div class="drill-grid"><a class="drill-card mixed" href="#/drills/mixed"><b>Mixed</b><span class="muted small">Random calculation or exhibit drill each round — best for warm-ups.</span></a>${items}</div></section>`);
   }
 
   function drill(type) {
-    const keys = Object.keys(CCNA.DRILLS);
+    const keys = Object.keys(CCNA.DRILLS).filter((k) => !CCNA.DRILLS[k].typing);
     if (type !== "mixed" && !CCNA.DRILLS[type]) return drillList();
     let cur, t0, checked = false, sessionRight = 0, sessionTotal = 0;
 
@@ -518,6 +518,7 @@
       checked = false; t0 = Date.now(); render();
     };
     const render = (feedback) => {
+      if (cur.session) return renderTerminal(feedback);
       const st = S.drills[cur.k] || {};
       setView(`<section class="panel drill">
         <div class="row between muted"><span><a href="#/drills">Drills</a> / ${CCNA.DRILLS[cur.k].name}${type === "mixed" ? " (mixed)" : ""}</span>
@@ -542,6 +543,9 @@
       const values = {}, fb = { values, ms: Date.now() - t0 };
       let all = true;
       cur.fields.forEach((f) => { values[f.key] = form.elements[f.key].value; fb[f.key] = !!cur.check[f.key](values[f.key]); all = all && fb[f.key]; });
+      record(all, fb);
+    };
+    const record = (all, fb) => {
       fb.all = all;
       const st = (S.drills[cur.k] = S.drills[cur.k] || { attempts: 0, correct: 0, streak: 0, bestStreak: 0, bestMs: null });
       st.attempts++; sessionTotal++;
@@ -553,6 +557,61 @@
       } else st.streak = 0;
       CCNA.save();
       checked = true; render(fb);
+    };
+
+    // Config drills: a simulated CLI instead of answer fields.
+    const renderTerminal = (feedback) => {
+      const st = S.drills[cur.k] || {}, ses = cur.session;
+      cur.log = cur.log || ""; cur.history = cur.history || [];
+      setView(`<section class="panel drill">
+        <div class="row between muted"><span><a href="#/drills">Drills</a> / ${CCNA.DRILLS[cur.k].name}</span>
+          <span>session ${sessionRight}/${sessionTotal} · streak ${st.streak || 0} · best ${st.bestStreak || 0}</span></div>
+        <div class="drill-prompt">${cur.prompt}</div>
+        <div class="term mono" id="term"><pre id="tlog"></pre>${checked ? "" : `<label class="term-line"><span id="tprompt"></span><input id="tin" class="mono" aria-label="Command line" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`}</div>
+        <div class="row between"><span class="muted small">${checked ? "" : "Enter = run · <b>?</b> = help · Tab = complete · ↑↓ = history · Ctrl+Enter = check"}</span>
+          ${checked ? `<button class="btn primary" type="button" id="dnext">Next ↵</button>` : `<button class="btn primary" type="button" id="tcheck">Check config</button>`}</div>
+        ${feedback ? `<div class="explain ${feedback.all ? "ok" : "bad"}"><b>${feedback.all ? `Correct in ${CCNA.fmtMs(feedback.ms)}` : "Not quite"}.</b>
+          ${feedback.problems.length ? `<ul>${feedback.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${cur.explain}</div>` : ""}
+      </section>`);
+      const term = document.getElementById("term"), log = document.getElementById("tlog");
+      log.textContent = cur.log;
+      term.scrollTop = term.scrollHeight;
+      if (checked) { const nx = document.getElementById("dnext"); nx.onclick = newRound; nx.focus(); return; }
+
+      const input = document.getElementById("tin"), prompt = document.getElementById("tprompt");
+      let at = cur.history.length;
+      const print = (typed, out) => {
+        cur.log += `${typed}\n${out ? `${out}\n` : ""}`;
+        log.textContent = cur.log; prompt.textContent = ses.prompt(); term.scrollTop = term.scrollHeight;
+      };
+      const runLine = (line) => {
+        const p = ses.prompt();
+        if (line.trim()) cur.history.push(line);
+        at = cur.history.length;
+        print(p + line, ses.exec(line));
+      };
+      const finish = () => {
+        if (input.value.trim()) { runLine(input.value); input.value = ""; }
+        const problems = cur.grade();
+        record(!problems.length, { problems, ms: Date.now() - t0 });
+      };
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (e.ctrlKey || e.metaKey) return finish();
+          runLine(input.value); input.value = "";
+        } else if (e.key === "?") { e.preventDefault(); print(`${ses.prompt()}${input.value}?`, ses.help(input.value)); }
+        else if (e.key === "Tab" && !e.shiftKey && input.value.trim()) { e.preventDefault(); input.value = ses.complete(input.value); }
+        else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          at = Math.min(cur.history.length, Math.max(0, at + (e.key === "ArrowUp" ? -1 : 1)));
+          input.value = cur.history[at] || "";
+        } else if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); const p = ses.prompt(); ses.end(); print(`${p}^Z`, ""); input.value = ""; }
+      };
+      document.getElementById("tcheck").onclick = finish;
+      term.onclick = () => { if (!String(getSelection())) input.focus(); };
+      prompt.textContent = ses.prompt();
+      input.focus();
     };
     newRound();
   }

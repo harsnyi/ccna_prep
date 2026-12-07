@@ -244,3 +244,12 @@ p .sync-pill { margin-left: 6px; }
 .drill-prompt .big.mono { font-size: 1.3rem; }
 ol.walk { margin: 6px 0; padding-left: 4px; list-style: none; }
 ol.walk li { margin: 2px 0; }
+
+/* config drills (simulated CLI) */
+.goals { text-align: left; margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.term { background: #10141b; color: #d7e0ea; border-radius: 8px; padding: 12px 14px; height: 300px; overflow-y: auto; font-size: .88rem; line-height: 1.5; }
+.term:focus-within { outline: 2px solid var(--accent); }
+.term pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-line { display: flex; }
+.term-line input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+@media (max-width: 560px) { .term-line input { font-size: 16px; } }

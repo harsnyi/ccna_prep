@@ -35,6 +35,7 @@ Railway variables: `ACCESS_PIN` (required), `SESSION_SECRET` (signs the cookies;
 | **Quiz** (per day) | Exam-style single/multi-choice with immediate explanation + link back to the note. Keys: `A–E` select, `Enter` next. Best score is tracked. |
 | **Mock exam** | Draws from all built days using blueprint weights, timed (1.2 min/question), no feedback until the end, no going back. Per-domain breakdown. |
 | **Drills** | Generated, endless: subnet calculator, prefix↔mask, hosts→prefix, wildcard masks, binary↔decimal, IPv6 shortening, EUI-64, OSPF cost, plus two exhibit drills: **ACL evaluation** (a generated `show access-lists` and a packet: permit or deny, and which line matched, with a line-by-line walk-through) and **longest-prefix match** (a generated `show ip route`: which route and next hop a destination uses, including default and drop cases). Tracks accuracy, streaks and fastest time. |
+| **Config drills** | Four drills (device & interfaces, static routes, VLANs & trunks, OSPF) with a simulated Cisco CLI: type the commands for a generated task. Supports abbreviations, `?`, Tab, `no`, `do show run` and IOS-style errors. The **resulting config** is graded, so any valid way of getting there counts. Not part of *Mixed*. Code: `js/config-drill.js`, tests: `node tools/test_config_drill.js`. |
 
 ## Content build tracking
 

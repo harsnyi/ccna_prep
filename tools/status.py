@@ -74,7 +74,8 @@ def main():
 
     # ---- key topics / study guides ----
     topics = js_payload(ROOT / "data" / "topics.js", "= [", "]")
-    drills = set(re.findall(r"^  D\.(\w+) = ", (ROOT / "js" / "drills.js").read_text(encoding="utf-8"), re.M))
+    drills = {d for f in ("drills.js", "config-drill.js")
+              for d in re.findall(r"^  D\.(\w+) = ", (ROOT / "js" / f).read_text(encoding="utf-8"), re.M)}
     tids, guides_n = set(), 0
     print(f"\n{'Topic':18} {'Weight':9} {'Guide':6} {'Sections':>8}  Title")
     for t in topics:
